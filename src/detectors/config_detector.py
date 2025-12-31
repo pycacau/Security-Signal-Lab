@@ -95,6 +95,7 @@ class ConfigDetector(BaseDetector):
         """Check if configuration matches a risky pattern."""
         found_paths = []
         
+        # Buscar por paths específicos primeiro
         for path in pattern_config["paths"]:
             value = self._nested_get(config, path)
             if value is not None:
@@ -108,12 +109,50 @@ class ConfigDetector(BaseDetector):
                 elif risky_values is None:  # Any value is risky
                     found_paths.append({"path": path, "value": "***"})
         
+        # Se não encontrou, buscar recursivamente por chaves que correspondem
+        if not found_paths:
+            found_paths = self._recursive_search(config, pattern_config, "")
+        
         if found_paths:
             return {
                 "pattern": pattern_name,
                 "found_configs": found_paths,
             }
         return None
+    
+    def _recursive_search(
+        self, config: Dict[str, Any], pattern_config: Dict[str, Any], current_path: str = ""
+    ) -> List[Dict[str, Any]]:
+        """Busca recursiva por chaves que correspondem aos padrões."""
+        found = []
+        
+        for key, value in config.items():
+            path = f"{current_path}.{key}" if current_path else key
+            
+            # Verificar se a chave corresponde a algum padrão
+            key_lower = key.lower()
+            pattern_keys = [p.lower() for p in pattern_config["paths"]]
+            
+            if any(pattern_key in key_lower or key_lower in pattern_key for pattern_key in pattern_keys):
+                risky_values = pattern_config.get("risky_values")
+                check_func = pattern_config.get("check_func")
+                
+                if isinstance(value, dict):
+                    # Continuar buscando recursivamente
+                    found.extend(self._recursive_search(value, pattern_config, path))
+                else:
+                    # Verificar o valor
+                    if check_func and check_func(value):
+                        found.append({"path": path, "value": str(value)})
+                    elif risky_values and value in risky_values:
+                        found.append({"path": path, "value": str(value)})
+                    elif risky_values is None:  # Any value is risky
+                        found.append({"path": path, "value": "***"})
+            elif isinstance(value, dict):
+                # Continuar buscando recursivamente
+                found.extend(self._recursive_search(value, pattern_config, path))
+        
+        return found
     
     def _nested_get(self, config: Dict[str, Any], path: str) -> Any:
         """Get nested configuration value by dot-notation path."""

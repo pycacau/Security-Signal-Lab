@@ -44,8 +44,8 @@ class SecuritySignal(BaseModel):
     references: Optional[List[str]] = None
     similar_vulnerabilities: Optional[List[str]] = None
     
-    class Config:
-        json_schema_extra = {
+    model_config = {
+        "json_schema_extra": {
             "example": {
                 "signal_type": "code_pattern",
                 "risk_level": "medium",
@@ -65,6 +65,7 @@ class SecuritySignal(BaseModel):
                 ]
             }
         }
+    }
 
 
 class DriftAnalysis(BaseModel):
